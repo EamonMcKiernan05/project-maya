@@ -1,0 +1,16 @@
+{
+  "repo": "openbmb/MiniCPM5-15B-A2.5B-GGUF",
+  "revision": "9f0e57b2c67d789c4d746ea10090653fa37886c9",
+  "quants": {
+    "Q8_0": {
+      "name": "MiniCPM5-15B-A2.5B-Q8_0.gguf",
+      "size": 15971711008,
+      "sha256": "ae49af3be3980a40dd8761b9674e73b1324ff1e51afe25044ae3480eb2180f03"
+    },
+    "Q4_K_M": {
+      "name": "MiniCPM5-15B-A2.5B-Q4_K_M.gguf",
+      "size": 9115883936,
+      "sha256": "658e7b698a9ad0a7bd061b9a676a48c5c6acc0cf8bb98e327d6b3c8b306cf523"
+    }
+  }
+}

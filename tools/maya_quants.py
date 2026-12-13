@@ -31,10 +31,11 @@ FAMILIES = ("glm", "deepseek", "minimax", "qwen", "hy4", "ik2", "ling", "qwen4mo
 #  is named: the engine (maya-qwen4moe), its INFO engine_kind, the setup's installer record and --qwen4moe-quant,
 #  tools/qwen4moe_detect.py's FAMILY; the configs say qwen4 - maya-qwen4-<key>.json)
 QWEN4 = "qwen4moe"
-MODEL = {"glm": "GLM-5.3-Flash", "deepseek": "DeepSeek-V4.1-Flash-1017", "minimax": "MiniMax-M3.1-Flash",
+MINICPM5 = "MiniCPM5-15B-A2.5B"
+MODEL = {"minicpm5": MINICPM5, "glm": "GLM-5.3-Flash", "deepseek": "DeepSeek-V4.1-Flash-1017", "minimax": "MiniMax-M3.1-Flash",
          "qwen": "CYBER-FROST-3.8-PS", "hy4": "Hy4-Flash", "ik2": "Inkling-2-Mini", "ling": "Ling-3.2-air",
          QWEN4: "Qwen4-35B-A3B"}   # ("hy4": Tencent's Hy4-flash, on maya-hy4; Qwen4: its GGUFs' general.name)
-SHOWN = {"glm": "GLM-5.3-Flash", "deepseek": "DeepSeek V4.1", "minimax": "MiniMax M3.1",
+SHOWN = {"minicpm5": MINICPM5, "glm": "GLM-5.3-Flash", "deepseek": "DeepSeek V4.1", "minimax": "MiniMax M3.1",
          "qwen": "Qwen-3.8-Flash-Next (CYBER-FROST)", "hy4": "Hy4-Flash",
          "ik2": "Inkling 2 Mini", "ling": "Ling-3.2-air",
          QWEN4: "Qwen4-35B-A3B"}   # the model's name on screen (the chat header: serve/web/lib.js's

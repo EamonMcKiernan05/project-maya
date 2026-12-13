@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Project Maya - set up and start GLM-5.3 (744B), GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017, MiniMax-M3.1-Flash or Qwen-3.8-Flash-Next
+"""MiniCPM5-15B-A2.5B (experimental CUDA): python maya.py minicpm5 --help
+
+Project Maya - set up and start GLM-5.3 (744B), GLM-5.3-Flash, DeepSeek-V4.1-Flash-1017, MiniMax-M3.1-Flash or Qwen-3.8-Flash-Next
 (CYBER-FROST) on your own GPU(s).  Qwen-3.8-Flash-Next (CYBER-FROST): CUDA from V100 on and HIP, Linux and Windows, pictures too.
 Hy4-Flash: CUDA from V100 on, Linux and Windows, pictures too (Tencent's own Q4_K_M with its MTP drafting: run on
 RTX 30 / A100 and newer, Linux).
@@ -4735,7 +4737,8 @@ def import_catalog(models: Path) -> list:
     only), "sha": the accepted sha256 values}, with the layout the setup downloads into."""
     import contextlib
     import io
-    cat = []
+    from minicpm5_setup import catalog as minicpm5_catalog
+    cat = minicpm5_catalog()
 
     def add(label: str, base: str, names: dict, sizes: dict | None = None):
         for name, sha in names.items():
@@ -14935,6 +14938,9 @@ def model_option(a) -> str | None:
 
 def main() -> int:
     N.alias_env(os.environ)   # (MAYA_* settings under the names the code and the engines read, for all it starts)
+    if sys.argv[1:2] == ["minicpm5"]:
+        from minicpm5_setup import main as minicpm5_main
+        return minicpm5_main(sys.argv[2:])
     stop_signals()            # (SIGTERM / SIGHUP stop it as Ctrl+C does: the server it runs with it)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--backend", choices=["cuda", "hip", "metal", "intel"],
