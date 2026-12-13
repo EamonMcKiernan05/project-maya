@@ -185,7 +185,7 @@ __global__ void attn_kernel(const float* __restrict__ q, float* __restrict__ out
     float m = -INFINITY, l = 0.0f;
     float acc[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
-    for (int kb = 0; kb <= pos; kb += 32) {
+    for (int kb = 32 * blockIdx.z; kb <= pos; kb += 32 * gridDim.z) {
         const int nk = min(32, pos - kb + 1);
         float s[32];
         float mx = -INFINITY;
@@ -233,12 +233,51 @@ __global__ void attn_kernel(const float* __restrict__ q, float* __restrict__ out
         m = mn;
     }
 
+    // Decode stripes contain disjoint 32-key tiles. Preserve unnormalised
+    // sums and their local maxima for a stable global softmax.
+    if (gridDim.z > 1) {
+        float* part = out + (h * gridDim.z + blockIdx.z) * (kHD + 2);
+#pragma unroll
+        for (int i = 0; i < 4; ++i) part[lane + 32 * i] = acc[i];
+        if (!lane) { part[kHD] = m; part[kHD + 1] = l; }
+        return;
+    }
     float* op = out + ((size_t) t * n_head + h) * kHD;
     const float inv = l > 0.0f ? 1.0f / l : 0.0f;
 #pragma unroll
     for (int i = 0; i < 4; ++i) op[lane + 32 * i] = acc[i] * inv;
 }
 
+
+// One block per head. A stripe always has at least one key.
+__global__ void merge_attention(const float* partial, float* out, int splits) {
+    __shared__ float scale[256];
+    __shared__ float maxima[256];
+    const int i = threadIdx.x;
+    const float* base = partial + blockIdx.x * splits * (kHD + 2);
+    const float* row = base + i * (kHD + 2);
+    float m = i < splits ? row[kHD] : -INFINITY;
+    maxima[i] = m;
+    __syncthreads();
+    for (int d = 128; d; d >>= 1) {
+        if (i < d) maxima[i] = fmaxf(maxima[i], maxima[i+d]);
+        __syncthreads();
+    }
+    float w = i < splits ? __expf(m - maxima[0]) : 0.f;
+    scale[i] = w;
+    __syncthreads();
+    maxima[i] = i < splits ? w * row[kHD + 1] : 0.f;
+    __syncthreads();
+    for (int d = 128; d; d >>= 1) {
+        if (i < d) maxima[i] += maxima[i+d];
+        __syncthreads();
+    }
+    if (i < kHD) {
+        float acc = 0.f;
+        for (int j = 0; j < splits; ++j) acc += scale[j] * base[j * (kHD + 2) + i];
+        out[blockIdx.x * kHD + i] = acc / maxima[0];
+    }
+}
 
 // ---------------------------------------------------------------- grouped expert GEMV (decode path)
 // One launch for all of a layer's selected experts: blockIdx.y picks the expert (its slab pointer comes from `top`,
@@ -546,14 +585,17 @@ void kv_store(int kvt, const float* k, const float* v, void* kc, void* vc, int p
 }
 
 void attn(int kvt, const float* q, float* out, const void* kc, const void* vc, int pos0, int n_batch, int n_head,
-          int n_kv, int hd, void* s) {
+          int n_kv, int hd, void* partial, void* s) {
     if (hd != kHD) std::abort();
     const size_t row_bytes = kvt == KV_F32 ? (size_t) kHD * 4 : (kvt == KV_F16 ? (size_t) kHD * 2 : (size_t) kHD / 32 * 34);
-    const dim3 grid(n_batch, n_head / 8);
+    const int splits = n_batch == 1 && pos0 >= 128 ? (pos0 >= 8192 ? 256 : pos0 / 32 + 1) : 1;
+    float* target = splits == 1 ? out : static_cast<float*>(partial);
+    const dim3 grid(n_batch, n_head / 8, splits);
     const cudaStream_t st = (cudaStream_t) s;
-    if (kvt == KV_F32) attn_kernel<KV_F32><<<grid, 256, 0, st>>>(q, out, (const uint8_t*) kc, (const uint8_t*) vc, pos0, n_head, n_kv, row_bytes);
-    else if (kvt == KV_F16) attn_kernel<KV_F16><<<grid, 256, 0, st>>>(q, out, (const uint8_t*) kc, (const uint8_t*) vc, pos0, n_head, n_kv, row_bytes);
-    else attn_kernel<KV_Q8><<<grid, 256, 0, st>>>(q, out, (const uint8_t*) kc, (const uint8_t*) vc, pos0, n_head, n_kv, row_bytes);
+    if (kvt == KV_F32) attn_kernel<KV_F32><<<grid, 256, 0, st>>>(q, target, (const uint8_t*) kc, (const uint8_t*) vc, pos0, n_head, n_kv, row_bytes);
+    else if (kvt == KV_F16) attn_kernel<KV_F16><<<grid, 256, 0, st>>>(q, target, (const uint8_t*) kc, (const uint8_t*) vc, pos0, n_head, n_kv, row_bytes);
+    else attn_kernel<KV_Q8><<<grid, 256, 0, st>>>(q, target, (const uint8_t*) kc, (const uint8_t*) vc, pos0, n_head, n_kv, row_bytes);
+    if (splits > 1) merge_attention<<<n_head, 256, 0, st>>>(target, out, splits);
     chk("attn");
 }
 

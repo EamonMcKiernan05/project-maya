@@ -132,6 +132,7 @@ struct Engine {
     void* d_ag = nullptr;        // [n_expert_used*batch][n_ff_exp] expert activation
     void* d_bg = nullptr;        // [n_expert_used*batch][n_ff_exp] expert up output
     void* d_dg = nullptr;        // [n_expert_used*batch][n_embd]  expert output
+    void* d_partial = nullptr;   // split attention, reused across layers
     void* d_q8 = nullptr;        // native_mmvq Q8_1 scratch
     void* d_q8b = nullptr;       // Q8_1 of the decode's per-slot expert activations
     size_t q8_bytes = 0;

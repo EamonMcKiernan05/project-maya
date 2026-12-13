@@ -21,7 +21,7 @@ void kv_store(int kvt, const float* k, const float* v, void* kc, void* vc, int p
 
 // Causal attention for the n_batch new tokens (positions pos0+i) over the whole cache, GQA (n_head / n_kv groups).
 void attn(int kvt, const float* q, float* out, const void* kc, const void* vc, int pos0, int n_batch, int n_head,
-          int n_kv, int hd, void* s);
+          int n_kv, int hd, void* partial, void* s);
 
 void sigmul(float* o, const float* g, size_t n, void* s);        // o *= sigmoid(g)
 void swiglu(const float* g, const float* u, float* out, size_t n, void* s);   // out = silu(g) * u

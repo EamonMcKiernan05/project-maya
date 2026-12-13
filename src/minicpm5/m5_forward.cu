@@ -149,7 +149,7 @@ bool run_batch(Engine& e, const int32_t* toks, int n) {
         uint8_t* kc = (uint8_t*) e.d_kcache + (size_t) il * layer_kv;
         uint8_t* vc = (uint8_t*) e.d_vcache + (size_t) il * layer_kv;
         m5::k::kv_store(e.kv_type, kk, vv, kc, vc, pos0, n, hp.n_head_kv, hp.n_head_dim, e.stream);
-        m5::k::attn(e.kv_type, q, ao, kc, vc, pos0, n, hp.n_head, hp.n_head_kv, hp.n_head_dim, e.stream);
+        m5::k::attn(e.kv_type, q, ao, kc, vc, pos0, n, hp.n_head, hp.n_head_kv, hp.n_head_dim, e.d_partial, e.stream);
         dump(dbg, "attn_out", il, ao, (size_t) n * QD, s);
         m5::k::sigmul(ao, ga, (size_t) n * QD, e.stream);
         dump(dbg, "attn_gated", il, ao, (size_t) n * QD, s);
@@ -312,6 +312,7 @@ bool engine_init(const Model& m, int ctx, int kv_type, int batch_max, int dev, E
     alloc(&e.d_dg, B * k * E * 4, "dg");
 
     e.q8_bytes = maya::kernels::native_q8_1_bytes(std::max(E, hp.n_ff), 8);
+    alloc(&e.d_partial, size_t(256) * hp.n_head * (hp.n_head_dim + 2) * sizeof(float), "split KV");
     alloc(&e.d_q8, e.q8_bytes, "q8_1 scratch");
     // k columns of Q8_1 (the quantizer takes 8 at a time, so the size is spelled out rather than asked for)
     alloc(&e.d_q8b, (size_t) k * (size_t) (std::max(E, hp.n_ff_exp) / 32) * 36, "q8_1 decode");
@@ -344,7 +345,7 @@ bool engine_init(const Model& m, int ctx, int kv_type, int batch_max, int dev, E
 void engine_free(Engine& e) {
     for (void** p : {&e.d_ids, &e.d_x, &e.d_xn, &e.d_q, &e.d_k, &e.d_v, &e.d_gate_a, &e.d_attn, &e.d_o, &e.d_ffn_inp,
                      &e.d_h, &e.d_gu, &e.d_gate, &e.d_ffn, &e.d_logits, &e.d_top, &e.d_w, &e.d_counts, &e.d_inv,
-                     &e.d_tok, &e.d_rowid, &e.d_slot, &e.d_xg, &e.d_ag, &e.d_bg, &e.d_dg, &e.d_q8, &e.d_q8b, &e.d_kcache, &e.d_vcache}) {
+                     &e.d_tok, &e.d_rowid, &e.d_slot, &e.d_xg, &e.d_ag, &e.d_bg, &e.d_dg, &e.d_q8, &e.d_q8b, &e.d_partial, &e.d_kcache, &e.d_vcache}) {
         if (*p) {
             cudaFree(*p);
             *p = nullptr;
