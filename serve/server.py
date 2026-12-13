@@ -8962,6 +8962,23 @@ def main() -> int:
         a.engine = "maya"
     maya_names.alias_env(os.environ)   # (MAYA_* settings under the names the code and the engine read)
     cfg = maya_names.env_in(json.loads(Path(a.config).read_text(encoding="utf-8-sig"))) if a.config else {}   # (a BOM: Notepad)
+    # MiniCPM5 is a native engine with its own token protocol (token ids in, one logits row out, Python
+    # samples), so this entry point hands a family=minicpm5 config to serve/minicpm5_serve.py: one
+    # documented command runs every Maya model, and no second HTTP server or model code lives here.
+    if isinstance(cfg, dict):
+        fam = str(cfg.get("family") or (cfg.get("installer") or {}).get("family") or "").strip().lower()
+    else:
+        fam = ""
+    if fam == "minicpm5":
+        from serve.minicpm5_serve import main as minicpm5_main
+        extra = ["--config", str(a.config)]
+        if a.host:
+            extra += ["--host", a.host]
+        if a.port != 8095:                      # (argparse's default, not an explicit choice)
+            extra += ["--port", str(a.port)]
+        if a.api_key:
+            extra += ["--api-key", a.api_key]
+        return minicpm5_main(extra)
     apply_server_env(cfg)
     if not isinstance(sys.stdout, StampedStdout):       # (#783: a time before each [maya] line, in the log too)
         sys.stdout = StampedStdout(sys.stdout)

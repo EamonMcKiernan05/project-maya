@@ -2797,3 +2797,39 @@ if(MAYA_CPU_X86 AND MSVC AND CMAKE_CXX_COMPILER_ID MATCHES "IntelLLVM|Clang")
     endif()
   endforeach()
 endif()
+
+# ---------------------------------------------------------------------------------------------------------------
+# maya-minicpm5: OpenBMB's MiniCPM5-15B-A2.5B GGUFs (architecture minicpm5_moe) as a resident engine.
+# The engine lives alone in src/minicpm5 - its own loader, graph and protocol - so nothing of the architecture
+# reaches Inkling's main loop. The quantized matmuls are Maya's pinned native_mmvq (Q8_1 activations, fp32 out, up
+# to 8 columns a call), and the RMS norms, residuals and the expert router are ik2's (ik2_kernels), so a change
+# there is a MiniCPM5 change too; everything else - RoPE, the KV cache (f32 / f16 / q8), GQA attention, the
+# attention gate, SwiGLU, the MoE gather/scatter - is src/minicpm5/m5_kernels.cu.
+option(MAYA_BUILD_MINICPM5 "Build maya-minicpm5 (MiniCPM5-15B-A2.5B)" ON)
+if(MAYA_BUILD_MINICPM5 AND MAYA_ENABLE_CUDA)
+  add_executable(maya-minicpm5
+    src/minicpm5/main.cu
+    src/minicpm5/m5_forward.cu
+    src/minicpm5/m5_kernels.cu
+    src/minicpm5/m5_gguf.cpp
+    src/kernels/cuda/native_mmvq.cu
+    src/kernels/cuda/iq_kernels.cu)
+  target_include_directories(maya-minicpm5 PRIVATE
+    ${_maya_gpu_include_directories}
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/ik2
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/minicpm5
+    ${CMAKE_CURRENT_SOURCE_DIR}/third_party/ggml)
+  # native_mmvq's header states its contract: the translation unit is built with --use_fast_math, as the pinned
+  # llama.cpp CUDA oracle is.
+  set_source_files_properties(src/kernels/cuda/native_mmvq.cu src/kernels/cuda/iq_kernels.cu
+    PROPERTIES COMPILE_OPTIONS "--use_fast_math")
+  target_link_libraries(maya-minicpm5 PRIVATE ${_maya_gpu_runtime_target} maya_warnings)
+  set_target_properties(maya-minicpm5 PROPERTIES CXX_STANDARD 20)
+  if(TARGET ik2_kernels)
+    target_link_libraries(maya-minicpm5 PRIVATE ik2_kernels)
+  else()
+    # (a build whose arch list leaves maya-ik2 out still gets its norms, residuals and router: the same file)
+    target_sources(maya-minicpm5 PRIVATE src/ik2/ik2_kernels.cu)
+  endif()
+endif()

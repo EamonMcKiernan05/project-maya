@@ -93,6 +93,7 @@ def main(argv):
     exe = build / 'maya-minicpm5'
     if a.build:
         subprocess.run(['cmake', '-S', ROOT, '-B', build, '-DCMAKE_BUILD_TYPE=Release',
+                        '-DMAYA_ENABLE_CUDA=ON', '-DMAYA_BUILD_TESTS=OFF', '-DMAYA_NATIVE_EXPERTS=OFF',
                         f'-DCMAKE_CUDA_ARCHITECTURES={a.arch}'], check=True)
         subprocess.run(['cmake', '--build', build, '--target', exe.name, '-j4'], check=True)
     if not a.no_start and not os.access(exe, os.X_OK):

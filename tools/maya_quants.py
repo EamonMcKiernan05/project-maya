@@ -570,6 +570,8 @@ def family_of(cfg: dict) -> str:
     "glm"."""
     inst = cfg.get("installer") or {}
     exe = Path(str(cfg.get("exe", ""))).name
+    if cfg.get('family') == 'minicpm5' or inst.get('family') == 'minicpm5' or exe.startswith('maya-minicpm5'):
+        return 'minicpm5'
     if inst.get("family") == QWEN4 or exe.startswith("maya-qwen4moe"):   # (before "qwen": Qwen3.8's, the `maya` engine)
         return QWEN4
     if inst.get("family") == "hy4" or exe.startswith("maya-hy4"):

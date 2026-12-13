@@ -1,0 +1,24 @@
+{
+  "family": "minicpm5",
+  "model": "MiniCPM5-15B-A2.5B",
+  "model_name": "MiniCPM5-15B-A2.5B",
+  "gguf": "/home/user/models/MiniCPM5-15B-A2.5B-Q8_0.gguf",
+  "exe": "/home/user/maya-minicpm5/build-minicpm5/maya-minicpm5",
+  "context": 8192,
+  "kv": "f16",
+  "host": "127.0.0.1",
+  "port": 18085,
+  "thinking": true,
+  "max_output": 2048,
+  "fit_max_tokens": true,
+  "auto_restart": true,
+  "load_timeout": 1800,
+  "sampling": {
+    "temperature": 1.0,
+    "top_p": 0.95,
+    "top_k": 0,
+    "min_p": 0.0,
+    "repeat_penalty": 1.0
+  },
+  "log": "/home/user/maya-minicpm5/logs/minicpm5-engine.log"
+}
